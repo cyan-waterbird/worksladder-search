@@ -1,4 +1,4 @@
-const origin = 'https://ryogo-y06.github.io'
+const origin = 'https://cyan-waterbird.github.io'
 const headers = {'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store'}
 const reply = (body,status=200)=>Response.json(body,{status,headers})
 
@@ -19,7 +19,7 @@ export default {
     upstream.searchParams.set('language','zh-CN')
     upstream.searchParams.set('include_adult','false')
     if (q) upstream.searchParams.set('query',q)
-    const key = new Request(url.origin+'/cache/'+path+upstream.search)
+    const key = new Request(url.origin+'/cache-cyan/'+path+upstream.search)
     const cache = caches.default
     const hit = await cache.match(key)
     if (hit) return hit
