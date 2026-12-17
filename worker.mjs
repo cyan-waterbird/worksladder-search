@@ -20,11 +20,14 @@ export default {
     const page=Number(url.searchParams.get('page')||1)
     const area=url.searchParams.get('area')||''
     if(!Number.isInteger(page)||page<1||page>500||(area&&!/^[A-Z]{2}$/.test(area)))return reply({},400)
-    const path = q ? 'search/'+type : (from||to||area) ? 'discover/'+type : type+'/popular'
+    const order=url.searchParams.get('order')
+    const sort=order==='votes'?'vote_count.desc':order==='score'?'vote_average.desc':''
+    const path = q ? 'search/'+type : (from||to||area||sort) ? 'discover/'+type : type+'/popular'
     const upstream = new URL('https://api.themoviedb.org/3/'+path)
     upstream.searchParams.set('language','zh-CN')
     upstream.searchParams.set('include_adult','false')
     upstream.searchParams.set('page',page)
+    if(sort&&!q)upstream.searchParams.set('sort_by',sort)
     if(area&&!q)upstream.searchParams.set('with_origin_country',area)
     if (q) {
       upstream.searchParams.set('query',q)
@@ -34,7 +37,7 @@ export default {
       if(from) upstream.searchParams.set(field+'.gte',from+'-01-01')
       if(to) upstream.searchParams.set(field+'.lte',to+'-12-31')
     }
-    const key = new Request(url.origin+'/cache-cyan/'+path+upstream.search+'&area='+area)
+    const key = new Request(url.origin+'/cache-ratings/'+path+upstream.search+'&area='+area)
     const cache = caches.default
     const hit = await cache.match(key)
     if (hit) return hit
@@ -70,7 +73,7 @@ export default {
         matches=matches.filter(x=>x.origin_country?.includes(area))
       }
       const results = matches.map(
-        ({id,title,name,release_date,first_air_date,poster_path})=>({id,title,name,release_date,first_air_date,poster_path}))
+        ({id,title,name,release_date,first_air_date,vote_average,vote_count,poster_path})=>({id,title,name,release_date,first_air_date,vote_average,vote_count,poster_path}))
       const response = Response.json({results,more:page<Math.min(500,data.total_pages)},{headers:{...headers,'Cache-Control':'public, max-age=900'}})
       ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}))
       return response
