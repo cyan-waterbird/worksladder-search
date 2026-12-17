@@ -5,7 +5,7 @@ const reply = (body,status=200)=>Response.json(body,{status,headers})
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
-    if (url.pathname === '/') return new Response('WorksLadder search service')
+    if (url.pathname === '/') return reply({service:'WorksLadder',configured:Boolean(env.TMDB_TOKEN)})
     if (url.pathname !== '/tmdb' || request.method !== 'GET') return reply({},404)
     if (request.headers.get('Origin') !== origin) return reply({},403)
     const type = url.searchParams.get('type')
