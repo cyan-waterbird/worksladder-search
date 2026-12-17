@@ -24,14 +24,19 @@ export default {
     const hit = await cache.match(key)
     if (hit) return hit
     try {
-      const res = await fetch(upstream,{redirect:'error',headers:{Authorization:'Bearer '+env.TMDB_TOKEN.trim()}})
-      if (!res.ok) return reply({},res.status===429?429:502)
+      const token = env.TMDB_TOKEN.trim().replace(/^["']|["']$/g,'').replace(/^Bearer\s+/i,'').replace(/\s/g,'')
+      const auth = {Accept:'application/json'}
+      if (/^[a-f0-9]{32}$/i.test(token)) upstream.searchParams.set('api_key',token)
+      else if (/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) auth.Authorization='Bearer '+token
+      else return reply({error:'credential_format'},503)
+      const res = await fetch(upstream,{redirect:'error',headers:auth})
+      if (!res.ok) return reply({upstreamStatus:res.status},res.status===429?429:502)
       const data = await res.json()
       const results = data.results.filter(x=>!x.adult && x.poster_path).map(
         ({id,title,name,release_date,first_air_date,poster_path})=>({id,title,name,release_date,first_air_date,poster_path}))
       const response = Response.json({results},{headers:{...headers,'Cache-Control':'public, max-age=900'}})
       ctx.waitUntil(cache.put(key,response.clone()))
       return response
-    } catch {return reply({},502)}
+    } catch {return reply({error:'upstream_request'},502)}
   }
 }
