@@ -14,11 +14,21 @@ export default {
     if (!env.TMDB_TOKEN) return reply({},503)
     const {success} = await env.LIMIT.limit({key:request.headers.get('CF-Connecting-IP') || 'unknown'})
     if (!success) return reply({},429)
-    const path = q ? 'search/'+type : type+'/popular'
+    const from = url.searchParams.get('from') || ''
+    const to = url.searchParams.get('to') || ''
+    if ([from,to].some(y=>y&&!/^[1-9]\d{3}$/.test(y)) || (from&&to&&from>to)) return reply({},400)
+    const path = q ? 'search/'+type : (from||to) ? 'discover/'+type : type+'/popular'
     const upstream = new URL('https://api.themoviedb.org/3/'+path)
     upstream.searchParams.set('language','zh-CN')
     upstream.searchParams.set('include_adult','false')
-    if (q) upstream.searchParams.set('query',q)
+    if (q) {
+      upstream.searchParams.set('query',q)
+      if (from && from===to) upstream.searchParams.set(type==='movie'?'primary_release_year':'first_air_date_year',from)
+    } else {
+      const field=type==='movie'?'primary_release_date':'first_air_date'
+      if(from) upstream.searchParams.set(field+'.gte',from+'-01-01')
+      if(to) upstream.searchParams.set(field+'.lte',to+'-12-31')
+    }
     const key = new Request(url.origin+'/cache-cyan/'+path+upstream.search)
     const cache = caches.default
     const hit = await cache.match(key)
