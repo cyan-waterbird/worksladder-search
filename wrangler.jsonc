@@ -1,0 +1,10 @@
+{
+  "name": "worksladder-search",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-06-01",
+  "workers_dev": true,
+  "secrets": { "required": ["TMDB_TOKEN"] },
+  "ratelimits": [
+    {"name":"LIMIT","namespace_id":"12006","simple":{"limit":30,"period":60}}
+  ]
+}

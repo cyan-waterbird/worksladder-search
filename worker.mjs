@@ -1,0 +1,37 @@
+const origin = 'https://ryogo-y06.github.io'
+const headers = {'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store'}
+const reply = (body,status=200)=>Response.json(body,{status,headers})
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url)
+    if (url.pathname === '/') return new Response('WorksLadder search service')
+    if (url.pathname !== '/tmdb' || request.method !== 'GET') return reply({},404)
+    if (request.headers.get('Origin') !== origin) return reply({},403)
+    const type = url.searchParams.get('type')
+    const q = (url.searchParams.get('q') || '').trim()
+    if (!['movie','tv'].includes(type) || q.length > 100) return reply({},400)
+    if (!env.TMDB_TOKEN) return reply({},503)
+    const {success} = await env.LIMIT.limit({key:request.headers.get('CF-Connecting-IP') || 'unknown'})
+    if (!success) return reply({},429)
+    const path = q ? 'search/'+type : type+'/popular'
+    const upstream = new URL('https://api.themoviedb.org/3/'+path)
+    upstream.searchParams.set('language','zh-CN')
+    upstream.searchParams.set('include_adult','false')
+    if (q) upstream.searchParams.set('query',q)
+    const key = new Request(url.origin+'/cache/'+path+upstream.search)
+    const cache = caches.default
+    const hit = await cache.match(key)
+    if (hit) return hit
+    try {
+      const res = await fetch(upstream,{redirect:'error',headers:{Authorization:'Bearer '+env.TMDB_TOKEN.trim()}})
+      if (!res.ok) return reply({},res.status===429?429:502)
+      const data = await res.json()
+      const results = data.results.filter(x=>!x.adult && x.poster_path).map(
+        ({id,title,name,release_date,first_air_date,poster_path})=>({id,title,name,release_date,first_air_date,poster_path}))
+      const response = Response.json({results},{headers:{...headers,'Cache-Control':'public, max-age=900'}})
+      ctx.waitUntil(cache.put(key,response.clone()))
+      return response
+    } catch {return reply({},502)}
+  }
+}
